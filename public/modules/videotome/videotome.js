@@ -147,9 +147,9 @@ async function setup_videotome() {
   window.addEventListener("pointermove", (event) => {
     const rect = VIDEOTOME.container.getBoundingClientRect();
     const px = Math.min(rect.right, Math.max(event.clientX, rect.left));
-    const u = (px - rect.left) / rect.width;
+    const u = 1 - (px - rect.left) / rect.width * 2;
 
-    VIDEOTOME.autoTimer.setInterval(100 * u + 750 * (1 - u));
+    VIDEOTOME.autoTimer.setInterval(500 + u * 250);
   });
 
   // run starting passage
