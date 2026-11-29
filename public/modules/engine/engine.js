@@ -220,6 +220,55 @@ function listen_event_exact(element, type, listener, options) {
   }, options);
 }
 
+class VariableInterval extends EventTarget {
+  constructor(interval) {
+    super();
+    this.interval = interval;
+    this.timeout = null;
+    this.prevTime = null;
+  }
+
+  trigger() {
+    this.cancel();
+    this.prevTime = performance.now();
+    const event = new CustomEvent("trigger");
+    this.dispatchEvent(event);
+    this.timeout = setTimeout(() => this.trigger(), this.interval);
+  }
+
+  setInterval(interval) {
+    this.interval = interval;
+
+    if (this.timeout === null)
+      return;
+
+    if (this.prevTime === null)
+      this.trigger();
+
+    const elapsed = performance.now() - (this.prevTime ?? performance.now());
+    let remaining = interval - elapsed;
+
+    if (remaining <= 0) {
+      this.trigger();
+    } else {
+      this.cancel();
+      this.timeout = setTimeout(() => this.trigger(), remaining);
+    }
+  }
+
+  start() {
+    this.cancel();
+    this.prevTime = null;
+    this.trigger();
+  }
+
+  cancel() {
+    if (this.timeout !== null)
+      clearTimeout(this.timeout);
+    this.timeout = null;
+  }
+}
+
 class HoldableButton extends EventTarget {
   constructor() {
     super();

@@ -61,6 +61,8 @@
 
     opacity: 25%;
 
+    * { pointer-events: none; }
+
     &:hover {
       opacity: 75%;
     }

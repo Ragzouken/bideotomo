@@ -23,17 +23,8 @@ SET_COMMAND("jump", false, (id) => JUMP(id));
 SET_COMMAND("clear", false, () => CLEAR());
 SET_COMMAND("background", false, (id) => SET_BACKGROUND(id));
 
-let AUTO;
-function AUTO_ON(interval=500) {
-  AUTO_OFF();
-  AUTO = setInterval(ADVANCE, interval);
-  ADVANCE();
-}
-
-function AUTO_OFF() {
-  clearInterval(AUTO);
-  AUTO = undefined;
-}
+VIDEOTOME.autoTimer = new VariableInterval(500);
+VIDEOTOME.autoTimer.addEventListener("trigger", () => ADVANCE());
 
 function RUN_PASSAGE(passage) {
   if (!VIDEOTOME.passages.has(passage)) {
@@ -143,14 +134,23 @@ async function setup_videotome() {
 
   // click/hold to advance
   const auto = new HoldableButton();
-  auto.addEventListener("pressed", () => AUTO_ON());
-  auto.addEventListener("released", () => AUTO_OFF());
+  auto.addEventListener("pressed", () => VIDEOTOME.autoTimer.start());
+  auto.addEventListener("released", () => VIDEOTOME.autoTimer.cancel());
   
   auto.bindElement(autoButton);
   auto.bindElement(VIDEOTOME.container);
 
   for (const key of ADVANCE_KEYS)
     auto.bindKey(key);
+
+  // auto mode speed sliding mod
+  window.addEventListener("pointermove", (event) => {
+    const rect = VIDEOTOME.container.getBoundingClientRect();
+    const px = Math.min(rect.right, Math.max(event.clientX, rect.left));
+    const u = (px - rect.left) / rect.width;
+
+    VIDEOTOME.autoTimer.setInterval(100 * u + 750 * (1 - u));
+  });
 
   // run starting passage
   RUN_PASSAGE("passages/main");
