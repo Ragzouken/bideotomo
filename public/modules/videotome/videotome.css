@@ -30,9 +30,9 @@
 
   background-position: center;
 
-  /* child elements don't block clicks, except hyperlinks */
+  /* child elements don't block clicks, except hyperlinks and buttons */
   * { pointer-events: none; }
-  a { pointer-events: auto; }
+  a, button { pointer-events: auto; }
 
   a:hover { filter: brightness(150%); }
 }

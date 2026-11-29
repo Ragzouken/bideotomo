@@ -6,13 +6,13 @@ const VIDEOTOME = {
   data: {},
   lines: [],
   styling: { attributes: [], classes: [] },
-  empty: [html("div"), html("div"), html("div")],
+  passages: new Map(),
+  commands: new Map(),
+  autoTimer: new VariableInterval(500),
 };
 
-const COMMANDS = new Map();
-
 function SET_COMMAND(id, stall, action) {
-  COMMANDS.set(id, (args) => { action(args); return stall });
+  VIDEOTOME.commands.set(id, (args) => { action(args); return stall });
 }
 
 SET_COMMAND("wait", true, () => {});
@@ -23,24 +23,8 @@ SET_COMMAND("jump", false, (id) => JUMP(id));
 SET_COMMAND("clear", false, () => CLEAR());
 SET_COMMAND("background", false, (id) => SET_BACKGROUND(id));
 
-VIDEOTOME.autoTimer = new VariableInterval(500);
-VIDEOTOME.autoTimer.addEventListener("trigger", () => ADVANCE());
-
-function RUN_PASSAGE(passage) {
-  if (!VIDEOTOME.passages.has(passage)) {
-    JUMP(passage);
-    return;
-  }
-
-  VIDEOTOME.lines = [...VIDEOTOME.passages.get(passage)];
-}
-
 function SET_BACKGROUND(id) {
   ENGINE.view.style.backgroundImage = `url(${IMAGES.get(id) ?? ""})`;
-}
-
-function make_clickable(element) {
-  element.addEventListener("pointerdown", capture);
 }
 
 function PUSH_TEXT(text, styling={ attributes: [], classes: [] }) {
@@ -53,8 +37,6 @@ function PUSH_TEXT(text, styling={ attributes: [], classes: [] }) {
 function PUSH_CHOICE(choices, styles=[]) {
   function make_button({ text, label }) {
     const button = html("button", {}, text);
-    // hack...
-    // make_clickable(button);
     button.addEventListener("click", () => { JUMP(label); ADVANCE(); } );
     button.addEventListener("click", suppress);
     return button;
@@ -71,7 +53,7 @@ function PUSH_ELEMENT(element) {
 }
 
 function CLEAR() {
-  VIDEOTOME.container.replaceChildren(...VIDEOTOME.empty)
+  VIDEOTOME.container.replaceChildren(html("div"), html("div"), html("div"));
 }
 
 async function ADVANCE() {
@@ -81,7 +63,7 @@ async function ADVANCE() {
   while (line && !await RUN_LINE(line))
 }
 
-async function JUMP(label) {
+function JUMP(label) {
   for (const passage of VIDEOTOME.passages.values()) {
     const index = passage.findIndex(line => line.label == label);
     if (index < 0) continue;
@@ -90,15 +72,19 @@ async function JUMP(label) {
   }
 }
 
+function RUN_PASSAGE(passage) {
+  VIDEOTOME.lines = [...VIDEOTOME.passages.get(passage)];
+}
+
 async function RUN_LINE(line) {
   if (line.choice) {
-    await PUSH_CHOICE(line.choice);
+    PUSH_CHOICE(line.choice);
     return true;
   }
   if (line.script)
     return await async_eval(line.script);
   if (line.command)
-    return COMMANDS.get(line.command.toLowerCase())(line.input);
+    return VIDEOTOME.commands.get(line.command.toLowerCase())(line.input);
   if (line.style && line.style.length > 0) {
     VIDEOTOME.styling = { attributes: [], classes: [] }
     for (const style of line.style)
@@ -108,16 +94,12 @@ async function RUN_LINE(line) {
         VIDEOTOME.styling.attributes.push(style.attr);
   }
   if (line.text != null || line.escape) {
-    await PUSH_TEXT(line.text, VIDEOTOME.styling);
+    PUSH_TEXT(line.text, VIDEOTOME.styling);
     return true;
   }
 
   return false;
 }
-
-VIDEOTOME.passages = new Map();
-
-const ADVANCE_KEYS = new Set(["ArrowRight", " ", "Enter"]);
 
 async function setup_videotome() {
   // find passages
@@ -126,13 +108,14 @@ async function setup_videotome() {
 
   // setup html and controls
   const autoButton = html("button", {}, html("img", { src: "assets/chevron-double-down.svg" }));
-  VIDEOTOME.container = html("section", { id: "container" }, ...VIDEOTOME.empty);
+  VIDEOTOME.container = html("section", { id: "container" });
   VIDEOTOME.controls = html("section", { id: "controls" }, autoButton);
-  
+
   ENGINE.view.append(VIDEOTOME.container);
   ENGINE.full.append(VIDEOTOME.controls);
 
   // click/hold to advance
+  VIDEOTOME.autoTimer.addEventListener("trigger", () => ADVANCE());
   const auto = new HoldableButton();
   auto.addEventListener("pressed", () => VIDEOTOME.autoTimer.start());
   auto.addEventListener("released", () => VIDEOTOME.autoTimer.cancel());
@@ -140,7 +123,7 @@ async function setup_videotome() {
   auto.bindElement(autoButton);
   auto.bindElement(VIDEOTOME.container);
 
-  for (const key of ADVANCE_KEYS)
+  for (const key of ["ArrowRight", " ", "Enter"])
     auto.bindKey(key);
 
   // auto mode speed sliding mod
@@ -153,6 +136,7 @@ async function setup_videotome() {
   });
 
   // run starting passage
+  CLEAR();
   RUN_PASSAGE("passages/main");
 
   // advance immediately on enter
