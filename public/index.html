@@ -13,7 +13,6 @@
 <link href="modules/engine/engine.css" rel="stylesheet">
 
 <!-- VIDEOTOME -->
-<script src="modules/grammars/videotome.js"></script>
 <script src="modules/videotome/videotome.js"></script>
 <link href="modules/videotome/videotome.css" rel="stylesheet">
 
@@ -36,6 +35,7 @@
   src: url(./assets/YanoneKaffeesatz-Medium.ttf);
 }
 
+/* default text */
 .text {
   color: #FAF9F6;
   text-align: center;
@@ -45,16 +45,19 @@
   font-family: YanoneKaffeesatz;
 }
 
+/* character tag */
 .nancy, .N {
   color: #cfeef9;
   text-align: left;
 }
 
+/* character tag */
 .sophie, .S {
   color: #eccedf;
   text-align: right;
 }
 
+/* all but the most recent line */
 .text:not(:last-child) {
   color: #6A6A6A;
 }

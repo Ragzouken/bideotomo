@@ -8,7 +8,6 @@ const VIDEOTOME = {
   styling: { attributes: [], classes: [] },
   passages: new Map(),
   commands: new Map(),
-  autoTimer: new VariableInterval(500),
 };
 
 function SET_COMMAND(id, stall, action) {
@@ -72,7 +71,7 @@ function JUMP(label) {
   }
 }
 
-function RUN_PASSAGE(passage) {
+function JUMP_PASSAGE(passage) {
   VIDEOTOME.lines = [...VIDEOTOME.passages.get(passage)];
 }
 
@@ -115,7 +114,9 @@ async function setup_videotome() {
   ENGINE.full.append(VIDEOTOME.controls);
 
   // click/hold to advance
+  VIDEOTOME.autoTimer = new VariableInterval(500);
   VIDEOTOME.autoTimer.addEventListener("trigger", () => ADVANCE());
+  
   const auto = new HoldableButton();
   auto.addEventListener("pressed", () => VIDEOTOME.autoTimer.start());
   auto.addEventListener("released", () => VIDEOTOME.autoTimer.cancel());
@@ -137,8 +138,61 @@ async function setup_videotome() {
 
   // run starting passage
   CLEAR();
-  RUN_PASSAGE("passages/main");
+  JUMP_PASSAGE("passages/main");
 
   // advance immediately on enter
   ENGINE.loadingDialog.addEventListener("close", () => ADVANCE());
 }
+
+add_grammar("grammars/videotome", String.raw`
+{{
+  function convert(lines) {
+    return [
+      { label: "start" },
+      ...lines.slice(1).filter(filter).flatMap(expand),
+      { command: "jump", input: "start" },
+    ];
+  }
+
+  function filter(line) {
+    return line && Object.values(line).filter(value => value).length > 0;
+  }
+  
+  function expand(line) {
+  	const lines = [];
+    for (const tag of line.tags ?? []) {
+      if (tag.startsWith("SFX_"))
+      	lines.push({ command: "sound", input: tag });
+      else if (tag.startsWith("BG_"))
+      	lines.push({ command: "background", input: tag });
+      else if (tag.startsWith("MUS_"))
+      	lines.push({ command: "music", input: tag });
+      else if (tag.endsWith("!"))
+      	lines.push({ style: [ { cls: tag.replace("!", "") } ] });
+      else if (tag.startsWith("CLEARSCREEN"))
+        lines.push({ command: "clear" });
+      else
+        lines.push({ command: tag });
+    }
+    if (line.text || line.tags)
+      lines.push({ text: line.text ?? "" });
+    lines.push({ style: [ { cls: "" } ] });
+    return lines;
+  }
+}}
+
+Script
+  = __ lines:ScriptLine |.., _ "\n"| __ { return convert(lines); }
+
+ScriptLine
+  = tags:(@Tag |.., " "| " - ")? text:TextLine? { return { tags, text } }
+
+Tag
+  = $[A-Za-z0-9_!]+
+
+TextLine
+  = $[^\n]+
+
+_ = [ \t]*
+__ = [ \t\r\n]*
+`);
