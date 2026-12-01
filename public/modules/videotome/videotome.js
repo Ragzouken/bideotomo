@@ -5,7 +5,6 @@ document.addEventListener("DOMContentLoaded", setup_videotome);
 const VIDEOTOME = {
   data: {},
   lines: [],
-  styling: { attributes: [], classes: [] },
   passages: new Map(),
   commands: new Map(),
 };
@@ -19,30 +18,16 @@ SET_COMMAND("stop", true, () => VIDEOTOME.lines = []);
 SET_COMMAND("sound", false, (id) => PLAY_SOUND(id));
 SET_COMMAND("music", false, (id) => PLAY_MUSIC(id));
 SET_COMMAND("jump", false, (id) => JUMP(id));
-SET_COMMAND("clear", false, () => CLEAR());
+SET_COMMAND("clearscreen", false, () => CLEAR());
 SET_COMMAND("background", false, (id) => SET_BACKGROUND(id));
 
 function SET_BACKGROUND(id) {
   ENGINE.view.style.backgroundImage = `url(${IMAGES.get(id) ?? ""})`;
 }
 
-function PUSH_TEXT(text, styling={ attributes: [], classes: [] }) {
-  const attrs_ = Object.fromEntries(styling.attributes.map((name) => [name, ""]));
-  const element = html("span", { ...attrs_, class: ["text", ...styling.classes].join(" ") });
+function PUSH_TEXT(text, classes) {
+  const element = html("span", { class: ["text", ...classes].join(" ") });
   element.innerHTML = text;
-  PUSH_ELEMENT(element);
-}
-
-function PUSH_CHOICE(choices, styles=[]) {
-  function make_button({ text, label }) {
-    const button = html("button", {}, text);
-    button.addEventListener("click", () => { JUMP(label); ADVANCE(); } );
-    button.addEventListener("click", suppress);
-    return button;
-  }
-
-  const buttons = choices.map(make_button);
-  const element = html("form", { class: ["choice", ...styles].join(" ") }, ...buttons);
   PUSH_ELEMENT(element);
 }
 
@@ -84,16 +69,8 @@ async function RUN_LINE(line) {
     return await async_eval(line.script);
   if (line.command)
     return VIDEOTOME.commands.get(line.command.toLowerCase())(line.input);
-  if (line.style && line.style.length > 0) {
-    VIDEOTOME.styling = { attributes: [], classes: [] }
-    for (const style of line.style)
-      if (style.cls)
-        VIDEOTOME.styling.classes.push(style.cls);
-      else if (style.attr)
-        VIDEOTOME.styling.attributes.push(style.attr);
-  }
   if (line.text != null || line.escape) {
-    PUSH_TEXT(line.text, VIDEOTOME.styling);
+    PUSH_TEXT(line.text, line.classes);
     return true;
   }
 
@@ -160,6 +137,7 @@ add_grammar("grammars/videotome", String.raw`
   
   function expand(line) {
   	const lines = [];
+    const classes = [];
     for (const tag of line.tags ?? []) {
       if (tag.startsWith("SFX_"))
       	lines.push({ command: "sound", input: tag });
@@ -168,15 +146,12 @@ add_grammar("grammars/videotome", String.raw`
       else if (tag.startsWith("MUS_"))
       	lines.push({ command: "music", input: tag });
       else if (tag.endsWith("!"))
-      	lines.push({ style: [ { cls: tag.replace("!", "") } ] });
-      else if (tag.startsWith("CLEARSCREEN"))
-        lines.push({ command: "clear" });
+        classes.push(tag.replace("!", ""))
       else
         lines.push({ command: tag });
     }
     if (line.text || line.tags)
-      lines.push({ text: line.text ?? "" });
-    lines.push({ style: [ { cls: "" } ] });
+      lines.push({ text: line.text ?? "", classes });
     return lines;
   }
 }}
